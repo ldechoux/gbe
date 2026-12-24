@@ -62,9 +62,9 @@ func TestMenuNavigation(t *testing.T) {
 		{"display", pageDisplay, tabKeyboard, displayItems},
 		{"sound", pageSound, tabKeyboard, soundItems},
 		{"start", pageStart, tabKeyboard, startItems},
-		{"keyboard", pageControls, tabKeyboard, len(bindingNames()) + 3},
-		{"gamepad", pageControls, tabPad, len(bindingNames()) + 5}, // vibration, strength, test, defaults, back
-		{"recent", pageGames, tabKeyboard, 3},                      // two games and back
+		{"keyboard", pageControls, tabKeyboard, len(bindingNames()) + 4},
+		{"gamepad", pageControls, tabPad, len(padBindingNames()) + 5}, // vibration, strength, test, defaults, back
+		{"recent", pageGames, tabKeyboard, 3},                         // two games and back
 	} {
 		m := menu{page: c.page, tab: c.tab}
 		g := &Game{cfg: &Config{Recent: make([]RecentGame, 2)}}

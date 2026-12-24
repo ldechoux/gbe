@@ -130,6 +130,33 @@ func bootDisabled(g *Game, i int) bool {
 	return i == bootGB || i == bootGBC || i == bootAuto && g.cfg.BootROMDir == ""
 }
 
+// Folders page entries, on the Captures tab.
+const (
+	captureShots = iota
+	captureVideos
+	captureDefaults
+	captureBack
+	captureItems
+)
+
+// captureDisabled reports whether the Captures tab entry i is greyed out:
+// the default folders, while they are in use.
+func captureDisabled(g *Game, i int) bool {
+	return i == captureDefaults && g.shotDir+g.cfg.ScreenshotDir+g.videoDir+g.cfg.VideoDir == ""
+}
+
+// foldersDisabled reports whether entry i of the tab shown on the Folders
+// page is greyed out.
+func (m *menu) foldersDisabled(g *Game, i int) bool {
+	switch m.tab {
+	case tabGamesDir:
+		return gamesDirDisabled(g, i)
+	case tabBootROM:
+		return bootDisabled(g, i)
+	}
+	return captureDisabled(g, i)
+}
+
 // soundDisabled reports whether the sound page entry i is greyed out: the
 // stereo mode, while the speaker filter makes the sound mono.
 func soundDisabled(g *Game, i int) bool {
@@ -185,6 +212,8 @@ func bindingLabel(l *i18n.Locale, name string) string {
 		return l.T("action.fast_forward")
 	case actionRewind:
 		return l.T("action.rewind")
+	case actionRecord:
+		return l.T("controls.record")
 	}
 	return l.T("button." + strings.ToLower(name))
 }
@@ -223,10 +252,12 @@ const (
 	tabAll
 )
 
-// The Folders page: the folder of the games, or of the boot ROMs.
+// The Folders page: the folder of the games, of the boot ROMs, or those of
+// the captures.
 const (
 	tabGamesDir pageTab = iota
 	tabBootROM
+	tabCaptures
 )
 
 type menu struct {
@@ -255,15 +286,16 @@ type menu struct {
 
 // Controls page layout: one entry per button and action, then these.
 func controlsScreenshot() int { return len(bindingNames()) }
-func controlsDefaults() int   { return len(bindingNames()) + 1 }
-func controlsBack() int       { return len(bindingNames()) + 2 }
+func controlsRecord() int     { return len(bindingNames()) + 1 }
+func controlsDefaults() int   { return len(bindingNames()) + 2 }
+func controlsBack() int       { return len(bindingNames()) + 3 }
 
 // Gamepad tab layout: one entry per button and action, then these.
-func padVibration() int { return len(bindingNames()) }
-func padStrength() int  { return len(bindingNames()) + 1 }
-func padTest() int      { return len(bindingNames()) + 2 }
-func padDefaults() int  { return len(bindingNames()) + 3 }
-func padBack() int      { return len(bindingNames()) + 4 }
+func padVibration() int { return len(padBindingNames()) }
+func padStrength() int  { return len(padBindingNames()) + 1 }
+func padTest() int      { return len(padBindingNames()) + 2 }
+func padDefaults() int  { return len(padBindingNames()) + 3 }
+func padBack() int      { return len(padBindingNames()) + 4 }
 
 // padVibrates reports whether the gamepad shown on the Gamepad tab, the
 // first one, may vibrate: otherwise its vibration entries are greyed out.
@@ -369,8 +401,7 @@ func (m *menu) move(g *Game, delta int) {
 	n := m.itemCount(g)
 	m.cursor = (m.cursor + n + delta) % n
 	for m.page == pageSound && soundDisabled(g, m.cursor) ||
-		m.page == pageFolders && m.tab == tabBootROM && bootDisabled(g, m.cursor) ||
-		m.page == pageFolders && m.tab == tabGamesDir && gamesDirDisabled(g, m.cursor) {
+		m.page == pageFolders && m.foldersDisabled(g, m.cursor) {
 		m.cursor = (m.cursor + n + delta) % n
 	}
 }
@@ -395,10 +426,7 @@ func (m *menu) itemCount(g *Game) int {
 	case pageAddress:
 		return 1
 	case pageFolders:
-		if m.tab == tabGamesDir {
-			return gamesDirItems
-		}
-		return bootItems
+		return [...]int{tabGamesDir: gamesDirItems, tabBootROM: bootItems, tabCaptures: captureItems}[m.tab]
 	case pageStart:
 		return startItems
 	case pageSwitch:
@@ -566,7 +594,7 @@ func (m *menu) capturePad(g *Game) {
 		return
 	}
 	if b, ok := padJustPressed(g.pads); ok {
-		g.cfg.BindPad(bindingNames()[m.cursor], b)
+		g.cfg.BindPad(padBindingNames()[m.cursor], b)
 		g.saveConfig()
 		g.menuSound(menusound.Change)
 		m.capturing, m.notice = false, ""
@@ -595,20 +623,35 @@ func (m *menu) captureKey(g *Game, combo Hotkey) {
 	case key == ebiten.KeyEscape && !combo.hasModifiers():
 		g.menuSound(menusound.Back)
 		m.capturing, m.notice = false, ""
-	case m.cursor == controlsScreenshot():
+	case m.cursor == controlsScreenshot(), m.cursor == controlsRecord():
+		hotkey, other, used := &g.cfg.Screenshot, g.cfg.Record, "controls.key_used_by_record"
+		if m.cursor == controlsRecord() {
+			hotkey, other, used = &g.cfg.Record, g.cfg.Screenshot, "controls.key_used_by_screenshot"
+		}
 		if !combo.hasModifiers() && g.cfg.bound(key) {
+			used = "controls.key_used_by_button"
+		} else if combo != other {
+			used = ""
+		}
+		if used != "" {
 			g.menuSound(menusound.Refuse)
-			m.notice = g.tr().T("controls.key_used_by_button", keyLabel(g.tr(), key))
+			m.notice = g.tr().T(used, combo.label(g.tr()))
 			return
 		}
-		g.cfg.Screenshot = combo
+		*hotkey = combo
 		g.saveConfig()
 		g.menuSound(menusound.Change)
 		m.capturing, m.notice = false, ""
 	default:
-		if g.cfg.conflicts(key) {
+		used := ""
+		if g.cfg.Screenshot.conflicts(key) {
+			used = "controls.key_used_by_screenshot"
+		} else if g.cfg.Record.conflicts(key) {
+			used = "controls.key_used_by_record"
+		}
+		if used != "" {
 			g.menuSound(menusound.Refuse)
-			m.notice = g.tr().T("controls.key_used_by_screenshot", keyLabel(g.tr(), key))
+			m.notice = g.tr().T(used, keyLabel(g.tr(), key))
 			return
 		}
 		g.cfg.Bind(bindingNames()[m.cursor], key)
@@ -778,7 +821,7 @@ func strengthPosition(strength int) float64 {
 	return float64(strength-minStrength) / (maxStrength - minStrength)
 }
 
-// switchTab moves between the Keyboard and Gamepad tabs. The latter is only
+// switchTab moves to the next or previous tab. The Gamepad one is only
 // reachable while a gamepad is connected; otherwise it is drawn greyed out,
 // which is enough feedback.
 func (m *menu) switchTab(g *Game, delta int) {
@@ -789,8 +832,10 @@ func (m *menu) switchTab(g *Game, delta int) {
 	switch {
 	case m.page == pageGames && tab != m.tab && !gamesTabDisabled(g, tab):
 		m.showGames(g, tab)
-	case m.page == pageFolders && tab != m.tab:
-		m.tab, m.cursor, m.notice = tab, 0, ""
+	case m.page == pageFolders:
+		if tab = max(tabGamesDir, min(tabCaptures, m.tab+pageTab(delta))); tab != m.tab {
+			m.tab, m.cursor, m.notice = tab, 0, ""
+		}
 	case m.page != pageControls:
 	case delta > 0 && m.tab == tabKeyboard:
 		if len(g.pads.ids()) == 0 {
@@ -930,6 +975,27 @@ func (m *menu) activate(g *Game) {
 		}
 		return
 	}
+	if m.page == pageFolders && m.tab == tabCaptures {
+		switch {
+		case captureDisabled(g, m.cursor):
+			g.menuSound(menusound.Refuse)
+		case m.cursor == captureShots:
+			g.menuSound(menusound.Enter)
+			g.chooseScreenshotDir()
+		case m.cursor == captureVideos:
+			g.menuSound(menusound.Enter)
+			g.chooseVideoDir()
+		case m.cursor == captureDefaults:
+			g.menuSound(menusound.Change)
+			g.setScreenshotDir("")
+			g.setVideoDir("")
+			m.cursor = captureShots // the entry is greyed out now
+		default:
+			g.menuSound(menusound.Back)
+			m.backToMain()
+		}
+		return
+	}
 	if m.page == pageFolders {
 		switch m.cursor {
 		case bootChoose:
@@ -951,13 +1017,13 @@ func (m *menu) activate(g *Game) {
 	}
 	if m.page == pageControls {
 		switch {
-		case m.cursor <= controlsScreenshot():
+		case m.cursor <= controlsRecord():
 			g.menuSound(menusound.Enter)
 			m.capturing = true
 		case m.cursor == controlsDefaults():
 			g.menuSound(menusound.Enter)
 			g.cfg.Keys = defaultKeys()
-			g.cfg.Screenshot = defaultScreenshotHotkey()
+			g.cfg.Screenshot, g.cfg.Record = defaultScreenshotHotkey(), defaultRecordHotkey()
 			g.saveConfig()
 		default:
 			g.menuSound(menusound.Back)
@@ -1103,7 +1169,7 @@ func (m *menu) view(g *Game) menuView {
 
 func (m *menu) padLines(g *Game, name string, family padFamily) (items []string, disabled map[int]bool, sliders map[int]float64, footer string) {
 	l := g.tr()
-	for i, name := range bindingNames() {
+	for i, name := range padBindingNames() {
 		btn := padLabel(l, family, g.cfg.Gamepad[name])
 		if m.capturing && i == m.cursor {
 			btn = l.T("controls.press_button")
@@ -1146,12 +1212,16 @@ func (m *menu) keyboardLines(g *Game) (items []string, footer string) {
 		}
 		items = append(items, fmt.Sprintf("%-8s %s", bindingLabel(l, name), key))
 	}
-	shot := g.cfg.Screenshot.label(l)
-	if m.capturing && m.cursor == controlsScreenshot() {
-		shot = l.T("controls.press_combo")
+	hotkey := func(label string, h Hotkey) string {
+		combo := h.label(l)
+		if m.capturing && m.cursor == len(items) {
+			combo = l.T("controls.press_combo")
+		}
+		return fmt.Sprintf("%-8s %s", l.T(label), combo)
 	}
-	items = append(items, fmt.Sprintf("%-8s %s", l.T("controls.screenshot"), shot),
-		l.T("controls.defaults"), l.T("controls.back"))
+	items = append(items, hotkey("controls.screenshot", g.cfg.Screenshot))
+	items = append(items, hotkey("controls.record", g.cfg.Record))
+	items = append(items, l.T("controls.defaults"), l.T("controls.back"))
 	footer = l.T("controls.footer")
 	switch {
 	case m.notice != "":
@@ -1326,26 +1396,31 @@ func (m *menu) gamesView(g *Game) menuView {
 	return v
 }
 
-// foldersView is the Folders page: the folder of the games, or of the boot
-// ROMs and whether they are found.
+// foldersView is the Folders page: the folder of the games, that of the boot
+// ROMs and whether they are found, or those of the captures.
 func (m *menu) foldersView(g *Game) menuView {
 	l := g.tr()
 	v := menuView{title: l.T("folders.title"), tabs: []menuTab{
 		{label: l.T("folders.games"), active: m.tab == tabGamesDir},
 		{label: l.T("folders.boot_rom"), active: m.tab == tabBootROM},
-	}, selected: m.cursor, disabled: map[int]bool{}, rows: max(gamesDirItems, bootItems)}
-	if m.tab == tabGamesDir {
-		v.items = []string{l.T("games_dir.choose"), gamesCount(g), l.T("games_dir.forget"), l.T("boot_rom.back")}
-		for i := range gamesDirItems {
-			if gamesDirDisabled(g, i) {
-				v.disabled[i] = true
-			}
+		{label: l.T("folders.captures"), active: m.tab == tabCaptures},
+	}, selected: m.cursor, disabled: map[int]bool{}, rows: max(gamesDirItems, bootItems, captureItems)}
+	for i := range m.itemCount(g) {
+		if m.foldersDisabled(g, i) {
+			v.disabled[i] = true
 		}
+	}
+	switch m.tab {
+	case tabCaptures:
+		v.items = []string{l.T("captures.screenshots"), l.T("captures.videos"), l.T("captures.defaults"), l.T("boot_rom.back")}
+		v.footer = capturesFooter(g, shortDir(g.screenshotFolder()), shortDir(g.videoFolder()))
+	case tabGamesDir:
+		v.items = []string{l.T("games_dir.choose"), gamesCount(g), l.T("games_dir.forget"), l.T("boot_rom.back")}
 		v.footer = l.T("games_dir.folder_none")
 		if g.cfg.GamesDir != "" {
 			v.footer = l.T("boot_rom.folder", marquee(shortDir(g.cfg.GamesDir), bootDirWidth, int64(ebiten.Tick())))
 		}
-	} else {
+	default:
 		search := g.bootROMSearch()
 		found := func(model gb.Model) string {
 			if search.Find(model) != "" {
@@ -1360,17 +1435,22 @@ func (m *menu) foldersView(g *Game) menuView {
 			l.T("boot_rom.gbc", found(gb.ModelCGB)),
 			l.T("boot_rom.back"),
 		}
-		for i := range bootItems {
-			if bootDisabled(g, i) {
-				v.disabled[i] = true
-			}
-		}
 		v.footer = bootFooter(g, g.cfg.BootROMDir, g.bootROMPending)
 	}
 	v.altItems, v.altFooters = bootAlternatives(g)
 	v.altItems = append(v.altItems, l.T("games_dir.scanning"), l.T("games_dir.none"), l.T("games_dir.count", maxLibrary))
-	v.altFooters = append(v.altFooters, l.T("games_dir.folder_none"))
+	long := strings.Repeat("x", bootDirWidth)
+	v.altItems = append(v.altItems, l.T("captures.screenshots"), l.T("captures.videos"), l.T("captures.defaults"))
+	v.altFooters = append(v.altFooters, l.T("games_dir.folder_none"), capturesFooter(g, long, long))
 	return v
+}
+
+// capturesFooter is the footer of the Captures tab: where the screenshots
+// and the videos go, long folders scrolling.
+func capturesFooter(g *Game, shots, videos string) string {
+	l, tick := g.tr(), int64(ebiten.Tick())
+	return l.T("captures.screenshots_folder", marquee(shots, bootDirWidth, tick)) + "\n" +
+		l.T("captures.videos_folder", marquee(videos, bootDirWidth, tick))
 }
 
 // gamesCount is the line of the Folders page that tells how many games the
@@ -1471,14 +1551,24 @@ func mainFooter(g *Game) string {
 }
 
 // drawToast shows msg in a small box at the bottom-left of the screen.
-func drawToast(dst *ebiten.Image, msg string, p *Palette) { drawBox(dst, msg, p, false) }
+func drawToast(dst *ebiten.Image, msg string, p *Palette) { drawBox(dst, msg, p, bottomLeft) }
 
 // drawBadge shows msg in a small box at the top-right of the screen.
-func drawBadge(dst *ebiten.Image, msg string, p *Palette) { drawBox(dst, msg, p, true) }
+func drawBadge(dst *ebiten.Image, msg string, p *Palette) { drawBox(dst, msg, p, topRight) }
 
-func drawBox(dst *ebiten.Image, msg string, p *Palette, topRight bool) {
+// corner is where drawBox draws.
+type corner int
+
+const (
+	bottomLeft corner = iota
+	topRight
+	topLeft
+)
+
+// drawBox returns where the text starts, and its scale.
+func drawBox(dst *ebiten.Image, msg string, p *Palette, at corner) (tx, ty, scale float64) {
 	sw, sh := float64(dst.Bounds().Dx()), float64(dst.Bounds().Dy())
-	scale := math.Max(1, math.Floor(sh/300))
+	scale = math.Max(1, math.Floor(sh/300))
 	pad := 4 * scale
 	// Too wide for the screen, the message goes on several lines.
 	lines := wrapText(msg, (sw-4*pad)/scale)
@@ -1489,13 +1579,17 @@ func drawBox(dst *ebiten.Image, msg string, p *Palette, topRight bool) {
 	w := width*scale + 2*pad
 	h := float64(len(lines))*13*scale + 2*pad
 	x, y := pad, sh-h-pad
-	if topRight {
+	switch at {
+	case topRight:
 		x, y = sw-w-pad, pad
+	case topLeft:
+		y = pad
 	}
 	fillRect(dst, x, y, w, h, p.Colors[3])
 	for i, line := range lines {
 		drawText(dst, line, x+pad, y+pad+float64(i)*13*scale, scale, p.Colors[0])
 	}
+	return x + pad, y + pad, scale
 }
 
 func fillRect(dst *ebiten.Image, x, y, w, h float64, c color.Color) {

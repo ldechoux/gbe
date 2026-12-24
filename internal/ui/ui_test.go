@@ -105,11 +105,11 @@ func TestScreenshotHotkeyPersistence(t *testing.T) {
 
 func TestScreenshotConflicts(t *testing.T) {
 	cfg := DefaultConfig()
-	if cfg.conflicts(ebiten.KeyF2) {
+	if cfg.Screenshot.conflicts(ebiten.KeyF2) {
 		t.Fatal("a hotkey with a modifier never conflicts with a button")
 	}
 	cfg.Screenshot = Hotkey{Key: ebiten.KeyF2}
-	if !cfg.conflicts(ebiten.KeyF2) {
+	if !cfg.Screenshot.conflicts(ebiten.KeyF2) {
 		t.Fatal("a bare F2 hotkey conflicts with a button on F2")
 	}
 }

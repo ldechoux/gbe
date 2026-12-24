@@ -25,6 +25,7 @@ import (
 	"github.com/ldechoux/gbe/internal/i18n"
 	"github.com/ldechoux/gbe/internal/rom"
 	"github.com/ldechoux/gbe/internal/ui/scaler"
+	"github.com/ldechoux/gbe/internal/video"
 )
 
 const (
@@ -52,8 +53,9 @@ type Options struct {
 	// Stereo and AudioFilter override the configured ones ("" to keep
 	// them; see audiofx.StereoModes and audiofx.Filters).
 	Stereo, AudioFilter string
-	// ScreenshotDir receives the PNG captures ("" for DefaultScreenshotDir()).
-	ScreenshotDir string
+	// ScreenshotDir receives the PNG captures ("" for DefaultScreenshotDir(),
+	// or the one chosen in the menu), and VideoDir the videos (same).
+	ScreenshotDir, VideoDir string
 	// Open opens a game dropped on the window, colorize being the setting
 	// of the menu (see rom.Options).
 	Open func(path string, colorize bool) (*rom.Game, error)
@@ -82,7 +84,9 @@ type Game struct {
 	started   bool      // false while the resume prompt is shown
 	title     string
 	romPath   string // the file the game was opened from
-	shotDir   string
+	// shotDir and videoDir are the folders given at launch (see
+	// screenshotFolder and videoFolder).
+	shotDir, videoDir string
 
 	// autoModel is set when the hardware was left to auto: the settings
 	// then decide it (a DMG game is colorized or not), and newConsole builds
@@ -159,6 +163,14 @@ type Game struct {
 	// release: they are ignored until it is seen (see screen.go).
 	staleKeys map[ebiten.Key]bool
 
+	// The video being recorded, nil most of the time (see record.go), the
+	// picture given to it, and how many are being finished, which come on
+	// videoEnds.
+	movie        *video.Recorder
+	videoPix     []byte
+	videosEnding int
+	videoEnds    chan recordingEnd
+
 	rewind rewinder
 	rumble rumbler
 	// down are the buttons held this tick, recorder records them (nil
@@ -225,13 +237,11 @@ func Run(opts Options) error {
 		cfg.AudioFilter = id
 	}
 
-	if opts.ScreenshotDir == "" {
-		opts.ScreenshotDir = DefaultScreenshotDir()
-	}
 	g := &Game{
 		cfg:         cfg,
 		cfgPath:     cfgPath,
 		shotDir:     opts.ScreenshotDir,
+		videoDir:    opts.VideoDir,
 		rumbleDebug: opts.RumbleDebug,
 		open:        opts.Open,
 		cable:       opts.Cable,
@@ -292,6 +302,7 @@ func Run(opts Options) error {
 	ebiten.SetTPS(60)
 
 	err = ebiten.RunGame(g)
+	g.finishRecordings()
 	g.closeGame() // so the next launch can resume
 	g.releaseGame()
 	g.stopBrowsing()
@@ -517,7 +528,7 @@ func (g *Game) restart() {
 // notifications.
 func (g *Game) screenshot() {
 	img := g.renderFrame(g.cfg.Scale)
-	path, err := saveScreenshot(g.shotDir, g.title, img, time.Now())
+	path, err := saveScreenshot(g.screenshotFolder(), g.title, img, time.Now())
 	if err != nil {
 		log.Printf("screenshot: %v", err)
 		g.notify(g.tr().T("toast.screenshot_failed", err))
@@ -565,6 +576,10 @@ func (g *Game) Update() error {
 	}
 	if g.cfg.Screenshot.justPressed() {
 		g.screenshot()
+	}
+	g.pollRecording()
+	if g.tune == nil && g.recordPressed() {
+		g.toggleRecording()
 	}
 	g.settleScreen()
 	if inpututil.IsKeyJustPressed(ebiten.KeyF11) {
@@ -648,6 +663,9 @@ func (g *Game) advance(fast, rewind bool) {
 			g.keepPrevious() // no ghost of the frame stepped back from
 		}
 		g.rewindTick++
+		if g.movie != nil {
+			g.recordTick(silence[:])
+		}
 		return
 	}
 	g.rewindTick = 0
@@ -689,6 +707,9 @@ func (g *Game) advance(fast, rewind bool) {
 		g.fx.Process(samples) // in place: the APU fills the slice again next frame
 	}
 	g.stream.push(samples)
+	if g.movie != nil {
+		g.recordTick(samples)
+	}
 	g.rumble.update(g.pads, g.cfg.Vibration != vibrationOff, rumble/float64(n), float64(g.cfg.VibrationStrength)/100)
 }
 
@@ -793,11 +814,14 @@ func (g *Game) Draw(screen *ebiten.Image) {
 	if badge := g.speedBadge(); badge != "" && !g.menu.open {
 		drawBadge(screen, badge, g.menuPalette())
 	}
+	if g.movie != nil {
+		g.drawRecording(screen)
+	}
 	if g.tune != nil {
-		drawBox(screen, g.tune.text(), g.menuPalette(), false)
+		drawBox(screen, g.tune.text(), g.menuPalette(), bottomLeft)
 	}
 	if g.rumbleDebug && g.gb != nil && !g.menu.open {
-		drawBox(screen, rumbleDebugText(g.gb.GuessedRumble(), g.lastNote), g.menuPalette(), false)
+		drawBox(screen, rumbleDebugText(g.gb.GuessedRumble(), g.lastNote), g.menuPalette(), bottomLeft)
 	}
 }
 

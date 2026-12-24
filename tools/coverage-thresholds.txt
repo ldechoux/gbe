@@ -21,6 +21,7 @@ internal/rendertest     70
 internal/rom            92
 internal/ui             87
 internal/ui/scaler      87
+internal/video          95
 internal/webcam         67
 tools/benchreport       84
 tools/icongen           90

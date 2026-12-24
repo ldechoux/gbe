@@ -57,6 +57,13 @@ type Config struct {
 	VibrationStrength int `json:"vibration_strength"`
 	// Screenshot is the key combination that saves a PNG of the screen.
 	Screenshot Hotkey `json:"screenshot"`
+	// Record is the one that starts and ends the recording of a video, as
+	// the gamepad button of actionRecord.
+	Record Hotkey `json:"record"`
+	// ScreenshotDir and VideoDir are the folders of the screenshots and of
+	// the videos chosen in the menu; "" for the default ones.
+	ScreenshotDir string `json:"screenshot_dir"`
+	VideoDir      string `json:"video_dir"`
 	// FastForwardSpeed is how many frames run per frame while fast forwarding.
 	FastForwardSpeed int `json:"fast_forward_speed"`
 	// ColorizeDMG runs the DMG games on a Game Boy Color, which colorizes
@@ -175,6 +182,9 @@ func loadGhosting(raw json.RawMessage) string {
 const (
 	actionFastForward = "FastForward"
 	actionRewind      = "Rewind"
+	// actionRecord is a press, on the gamepad only: the keyboard has a
+	// combination of keys (Config.Record).
+	actionRecord = "Record"
 )
 
 const (
@@ -191,6 +201,9 @@ func bindingNames() []string {
 	}
 	return append(names, actionFastForward, actionRewind)
 }
+
+// padBindingNames does the same for the gamepad.
+func padBindingNames() []string { return append(bindingNames(), actionRecord) }
 
 func defaultKeys() map[string]ebiten.Key {
 	return map[string]ebiten.Key{
@@ -225,6 +238,7 @@ func DefaultConfig() *Config {
 		Keys:              defaultKeys(),
 		Gamepad:           defaultPad(),
 		Screenshot:        defaultScreenshotHotkey(),
+		Record:            defaultRecordHotkey(),
 		FastForwardSpeed:  4,
 		CompatPalettes:    map[string]string{},
 	}
@@ -253,6 +267,7 @@ func LoadConfig(path string) (*Config, error) {
 	var loaded struct {
 		Config
 		Screenshot      *Hotkey `json:"screenshot"`       // nil when absent
+		Record          *Hotkey `json:"record"`           // same
 		ColorCorrection *bool   `json:"color_correction"` // same
 		ColorizeDMG     *bool   `json:"colorize_dmg"`     // same
 		MenuSounds      *bool   `json:"menu_sounds"`      // same
@@ -268,6 +283,12 @@ func LoadConfig(path string) (*Config, error) {
 	}
 	if loaded.Screenshot != nil && loaded.Screenshot.valid() {
 		cfg.Screenshot = *loaded.Screenshot
+	}
+	switch {
+	case loaded.Record != nil && loaded.Record.valid():
+		cfg.Record = *loaded.Record
+	case cfg.Record == cfg.Screenshot: // chosen before there were videos
+		cfg.Record.Key = ebiten.KeyF4
 	}
 	if loaded.ColorCorrection != nil {
 		cfg.ColorCorrection = *loaded.ColorCorrection
@@ -291,6 +312,12 @@ func LoadConfig(path string) (*Config, error) {
 	}
 	if filepath.IsAbs(loaded.GamesDir) {
 		cfg.GamesDir = loaded.GamesDir
+	}
+	if filepath.IsAbs(loaded.ScreenshotDir) {
+		cfg.ScreenshotDir = loaded.ScreenshotDir
+	}
+	if filepath.IsAbs(loaded.VideoDir) {
+		cfg.VideoDir = loaded.VideoDir
 	}
 	if filepath.IsAbs(loaded.CameraImage) {
 		cfg.CameraImage = loaded.CameraImage
@@ -340,6 +367,9 @@ func LoadConfig(path string) (*Config, error) {
 		if _, ok := cfg.Gamepad[name]; ok && btn != padNone {
 			cfg.Gamepad[name] = btn
 		}
+	}
+	if btn, ok := loaded.Gamepad[actionRecord]; !ok || btn == padNone {
+		cfg.Gamepad[actionRecord] = freePadButton(cfg.Gamepad)
 	}
 	for name, key := range loaded.Keys {
 		if _, ok := cfg.Keys[name]; ok {
@@ -391,11 +421,9 @@ func (c *Config) BindPad(name string, btn padButton) {
 // PadButton returns the gamepad button bound to a Game Boy button.
 func (c *Config) PadButton(b gb.Button) padButton { return c.Gamepad[b.String()] }
 
-// conflicts reports whether a button or action bound to key would also fire the
-// screenshot hotkey (only possible when the hotkey has no modifier).
-func (c *Config) conflicts(key ebiten.Key) bool {
-	return !c.Screenshot.hasModifiers() && c.Screenshot.Key == key
-}
+// conflicts reports whether a button or action bound to key would also fire
+// hotkey h (only possible when the hotkey has no modifier).
+func (h Hotkey) conflicts(key ebiten.Key) bool { return !h.hasModifiers() && h.Key == key }
 
 // bound reports whether key is assigned to a button or an action.
 func (c *Config) bound(key ebiten.Key) bool {

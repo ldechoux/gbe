@@ -73,7 +73,35 @@ func defaultPad() map[string]padButton {
 		gb.ButtonSelect.String(): padButton(ebiten.StandardGamepadButtonCenterLeft),
 		actionFastForward:        padButton(ebiten.StandardGamepadButtonFrontTopRight),
 		actionRewind:             padButton(ebiten.StandardGamepadButtonFrontTopLeft),
+		actionRecord:             padButton(ebiten.StandardGamepadButtonRightStick),
 	}
+}
+
+// freePadButton is the button of the recording in a mapping made before there
+// was one: that of defaultPad, unless something else uses it.
+func freePadButton(mapping map[string]padButton) padButton {
+	used := map[padButton]bool{}
+	for name, b := range mapping {
+		if name != actionRecord {
+			used[b] = true
+		}
+	}
+	for _, b := range []ebiten.StandardGamepadButton{
+		ebiten.StandardGamepadButtonRightStick, ebiten.StandardGamepadButtonLeftStick,
+		ebiten.StandardGamepadButtonFrontBottomRight, ebiten.StandardGamepadButtonFrontBottomLeft,
+		ebiten.StandardGamepadButtonRightTop, ebiten.StandardGamepadButtonRightLeft,
+		ebiten.StandardGamepadButtonCenterCenter,
+	} {
+		if !used[padButton(b)] {
+			return padButton(b)
+		}
+	}
+	for b := range padButtonNames { // there are more buttons than actions
+		if !used[b] {
+			return b
+		}
+	}
+	return padNone
 }
 
 // padFamily selects the button labels matching what is printed on the pad.
@@ -313,6 +341,16 @@ func stickDirs(r padReader, id ebiten.GamepadID) (up, down, left, right bool) {
 func padHeld(r padReader, b padButton) bool {
 	for _, id := range r.ids() {
 		if r.duration(id, b) > 0 {
+			return true
+		}
+	}
+	return false
+}
+
+// padPressed reports whether button b was pressed this tick on any gamepad.
+func padPressed(r padReader, b padButton) bool {
+	for _, id := range r.ids() {
+		if r.duration(id, b) == 1 {
 			return true
 		}
 	}

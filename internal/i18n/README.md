@@ -154,13 +154,29 @@ explique la sortie ou le filtre sélectionnés, et sinon reprend celle du menu P
 
 ### `folders.*` — page Dossiers (menu Pause)
 
-Deux onglets : le dossier des jeux (`games_dir.*`) et celui des boot ROM (`boot_rom.*`).
+Trois onglets : le dossier des jeux (`games_dir.*`), celui des boot ROM (`boot_rom.*`) et ceux
+des captures (`captures.*`).
 
 | Clé | Paramètres | Usage |
 |---|---|---|
 | `folders.title` | | Titre de la page |
 | `folders.games` | | Onglet du dossier des jeux |
 | `folders.boot_rom` | | Onglet du dossier des boot ROM |
+| `folders.captures` | | Onglet des dossiers des captures |
+
+### `captures.*` — page Dossiers, onglet des captures
+
+Les dossiers où gbe enregistre les captures d'écran (« photos ») et les vidéos.
+
+| Clé | Paramètres | Usage |
+|---|---|---|
+| `captures.screenshots` | | Entrée qui ouvre le choix du dossier des captures d'écran |
+| `captures.videos` | | Entrée qui ouvre le choix du dossier des vidéos |
+| `captures.defaults` | | Entrée qui revient aux dossiers par défaut |
+| `captures.screenshots_folder` | `%s` dossier | Bas de l'onglet : où vont les captures d'écran |
+| `captures.videos_folder` | `%s` dossier | Bas de l'onglet : où vont les vidéos |
+| `captures.screenshots_title` | | Titre du sélecteur de dossier du système |
+| `captures.videos_title` | | Même chose pour les vidéos |
 
 ### `games_dir.*` — page Dossiers, onglet des jeux
 
@@ -338,6 +354,7 @@ nommés par leur nom de fichier, qui n'est pas traduit.
 | `controls.keyboard` | | Onglet Clavier |
 | `controls.gamepad` | | Onglet Manette |
 | `controls.screenshot` | | Ligne du raccourci de capture d'écran (8 caractères max) |
+| `controls.record` | | Ligne du raccourci (ou du bouton) qui démarre et arrête une vidéo (8 caractères max) |
 | `controls.press_key` | | Remplace la touche pendant qu'on attend la nouvelle touche |
 | `controls.press_button` | | Remplace le bouton pendant qu'on attend le nouveau bouton de manette |
 | `controls.press_combo` | | Remplace le raccourci pendant qu'on attend la nouvelle combinaison |
@@ -358,6 +375,7 @@ nommés par leur nom de fichier, qui n'est pas traduit.
 | `controls.no_vibration` | | Bas de l'onglet Manette sur les entrées de vibration grisées |
 | `controls.key_used_by_button` | `%s` nom de la touche | Refus : la touche choisie pour la capture sert déjà à un bouton |
 | `controls.key_used_by_screenshot` | `%s` nom de la touche | Refus : la touche choisie pour un bouton sert déjà à la capture |
+| `controls.key_used_by_record` | `%s` nom de la touche | Refus : la touche choisie sert déjà à la vidéo |
 
 ### `button.*` — boutons de la Game Boy (page Contrôles, 8 caractères max)
 
@@ -393,6 +411,8 @@ nommés par leur nom de fichier, qui n'est pas traduit.
 | `toast.link_blocked` | | Rembobinage, avance rapide ou chargement d'état refusés pendant une liaison |
 | `toast.screenshot` | `%s` nom du fichier | Capture d'écran enregistrée |
 | `toast.screenshot_failed` | `%s` erreur | La capture d'écran a échoué |
+| `toast.video` | `%s` nom du fichier | Vidéo enregistrée |
+| `toast.video_failed` | `%s` erreur | L'enregistrement de la vidéo a échoué |
 | `toast.game_loaded` | `%s` titre du jeu | Un jeu déposé sur la fenêtre a démarré |
 | `toast.same_game` | | Le jeu déposé est celui en cours |
 | `toast.other_slot` | `%s` nom du fichier de sauvegarde | Le jeu lancé est déjà ouvert dans un autre gbe : celui-ci sauvegarde dans ses propres fichiers (`jeu.2.sav`…) |

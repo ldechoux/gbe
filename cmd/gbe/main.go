@@ -47,7 +47,8 @@ func run(args []string, stdout, stderr io.Writer) int {
 	filterName := flags.String("filter", "", "display filter, overrides the config: "+strings.Join(scaler.IDs(), ", "))
 	stereo := flags.String("stereo", "", "sound output, overrides the config: "+strings.Join(audiofx.StereoModes, ", ")+" (headphones lets each ear hear a little of the other side)")
 	audioFilter := flags.String("audio-filter", "", "audio filter, overrides the config: "+strings.Join(audiofx.Filters, ", "))
-	shotDir := flags.String("screenshot-dir", "", "where the screenshot hotkey saves PNGs (default ~/Pictures/gbe)")
+	shotDir := flags.String("screenshot-dir", "", "where the screenshot hotkey saves PNGs, overrides the config (default ~/Pictures/gbe)")
+	videoDir := flags.String("video-dir", "", "where the videos recorded are saved, overrides the config (default ~/Movies/gbe on macOS, ~/Videos/gbe elsewhere)")
 	frames := flags.Int("frames", 0, "headless mode: run this many frames without a window, then exit")
 	shot := flags.String("screenshot", "", "headless mode: write the last frame to this PNG file")
 	inputs := flags.String("input", "", `headless mode: button presses, e.g. "start:200-210,right:300-600"`)
@@ -175,6 +176,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 		AudioFilter: audioFilterID,
 
 		ScreenshotDir: *shotDir,
+		VideoDir:      *videoDir,
 		RumbleRecord:  *rumbleRecord,
 		RumbleDebug:   *rumbleDebug,
 		RumbleTune:    *rumbleTune,

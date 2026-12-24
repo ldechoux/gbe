@@ -28,6 +28,7 @@ func renderGame(t *testing.T, pads padReader) *Game {
 	// The default is Cmd+F2 on macOS and Ctrl+F2 elsewhere: the same
 	// everywhere, for the same image.
 	g.cfg.Screenshot = Hotkey{Key: ebiten.KeyF2, Control: true}
+	g.cfg.Record = Hotkey{Key: ebiten.KeyF3, Control: true}
 	// The keys are named after the layout of the keyboard (Z is W on an
 	// AZERTY one): the same names everywhere, those of QWERTY.
 	name := keyName
@@ -110,6 +111,10 @@ func TestRenderMenus(t *testing.T) {
 		{"controls_capture", func() { *m = menu{open: true, page: pageControls, cursor: 1, capturing: true} }},
 		{"games_recent", func() { *m = menu{open: true, page: pageGames, tab: tabRecent} }},
 		{"folders_boot_rom", func() { *m = menu{open: true, page: pageFolders, tab: tabBootROM, cursor: bootChoose} }},
+		{"folders_captures", func() {
+			g.cfg.ScreenshotDir, g.cfg.VideoDir = "/captures/photos", "/captures/videos"
+			*m = menu{open: true, page: pageFolders, tab: tabCaptures, cursor: captureVideos}
+		}},
 		{"link", func() { *m = menu{open: true, page: pageLink, cursor: linkJoin} }},
 		{"link_join", func() {
 			g.browser = &fakeBrowser{games: []link.Found{

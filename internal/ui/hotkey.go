@@ -20,11 +20,18 @@ type Hotkey struct {
 }
 
 // defaultScreenshotHotkey is Cmd+F2 on macOS and Ctrl+F2 elsewhere.
-func defaultScreenshotHotkey() Hotkey {
+func defaultScreenshotHotkey() Hotkey { return commandKey(ebiten.KeyF2) }
+
+// defaultRecordHotkey is Cmd+F3 on macOS and Ctrl+F3 elsewhere.
+func defaultRecordHotkey() Hotkey { return commandKey(ebiten.KeyF3) }
+
+// commandKey is k with the modifier of the shortcuts: Cmd on macOS, Ctrl
+// elsewhere.
+func commandKey(k ebiten.Key) Hotkey {
 	if runtime.GOOS == "darwin" {
-		return Hotkey{Key: ebiten.KeyF2, Meta: true}
+		return Hotkey{Key: k, Meta: true}
 	}
-	return Hotkey{Key: ebiten.KeyF2, Control: true}
+	return Hotkey{Key: k, Control: true}
 }
 
 func isModifier(k ebiten.Key) bool {

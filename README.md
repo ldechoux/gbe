@@ -103,7 +103,7 @@ Les dossiers `bios/` (boot ROM) et `roms/` ne sont pas versionnés : les fichier
 contiennent sont sous copyright. Il faut y placer ses propres copies.
 
 Le plus simple est de choisir ces dossiers dans le menu : la page « Dossiers... » du menu
-Pause a deux onglets, qu'on change avec ←/→.
+Pause a trois onglets, qu'on change avec ←/→.
 
 - **Jeux** : le dossier de tes ROM. gbe y liste les jeux (`.gb`, `.gbc` et `.zip`), ceux de
   ses sous-dossiers compris, dans la page « Jeux... » (voir plus bas). La page indique
@@ -111,6 +111,8 @@ Pause a deux onglets, qu'on change avec ←/→.
 - **Boot ROM** : le dossier des boot ROM `gb_bios.bin` et `gbc_bios.bin`. La page indique si
   chacune est trouvée, et « Recherche auto » oublie le dossier choisi. Pendant une partie, le
   nouveau dossier s'applique à la prochaine réinitialisation.
+- **Captures** : le dossier des captures d'écran et celui des [vidéos](#vidéos). « Dossiers
+  par defaut » revient à `~/Pictures/gbe` et `~/Movies/gbe` (`~/Videos/gbe` hors macOS).
 
 « Choisir le dossier... » ouvre le dialogue « Choisir un dossier » du système. On peut aussi
 déposer le dossier sur la fenêtre pendant que l'onglet est ouvert, par exemple sous Linux
@@ -170,7 +172,8 @@ Options utiles :
 | `-filter nom` | Filtre d'affichage : `nearest`, `sharp`, `lcd`, `scale2x`, `scale3x` ou `mmpx` (voir [Affichage](#affichage-grands-écrans)) |
 | `-stereo nom` | Sortie du son : `stereo`, `headphones` (casque) ou `mono` (voir [Son](#son)) |
 | `-audio-filter nom` | Filtre audio : `off`, `soft`, `warm` ou `speaker` (voir [Son](#son)) |
-| `-screenshot-dir chemin` | Dossier des captures d'écran (défaut `~/Pictures/gbe`) |
+| `-screenshot-dir chemin` | Dossier des captures d'écran, à la place de celui du menu (défaut `~/Pictures/gbe`) |
+| `-video-dir chemin` | Dossier des vidéos, à la place de celui du menu (défaut `~/Movies/gbe` sur macOS, `~/Videos/gbe` ailleurs) |
 | `-config chemin` | Fichier de config (défaut `~/Library/Application Support/gbe/config.json` sur macOS) |
 | `-link-host adresse` | Câble link : attend qu'un autre gbe se connecte, par exemple `:5555` (voir [Câble link](#câble-link)) |
 | `-link-connect hôte:port` | Câble link : se connecte au gbe qui attend à cette adresse, par exemple `192.168.1.20:5555` |
@@ -187,6 +190,7 @@ Options utiles :
 | Échap | Menu (pause) |
 | P | Palette suivante (sur une DMG, ou palette GBC d'un jeu DMG colorisé), ou correction des couleurs dans un jeu Game Boy Color (si P n'est pas assigné à un bouton) |
 | Cmd+F2 (Ctrl+F2 hors macOS) | Capture d'écran PNG |
+| Cmd+F3 (Ctrl+F3 hors macOS), ou clic du stick droit | Démarre ou arrête l'enregistrement d'une vidéo MP4 (voir [Vidéos](#vidéos)) |
 | F11 | Plein écran (retenu au prochain lancement ; aussi dans la page Affichage, entrée « Mode ») |
 
 Le menu permet de régler la vitesse de l'avance rapide et la langue, de sauvegarder ou
@@ -231,6 +235,25 @@ immédiatement.
 
 Les touches sont enregistrées par position physique : un mapping reste valable si l'on change de
 disposition de clavier. Le menu affiche leur nom selon la disposition active (AZERTY, QWERTZ…).
+
+### Vidéos
+
+La même touche, ou le même bouton de la manette, démarre l'enregistrement du jeu et l'arrête. Les
+deux se redéfinissent dans la page Contrôles (ligne « Video » de chaque onglet). Un indicateur
+`REC` rouge et la durée restent affichés en haut à gauche tant que gbe enregistre.
+
+La vidéo est un fichier MP4 (H.264 et AAC), lisible partout : navigateurs, téléphones,
+QuickTime… Elle a la palette et les couleurs choisies, en 1280×1152 (échelle ×8), avec le son.
+Le filtre d'affichage, la rémanence, le menu et l'indicateur n'y sont pas. Le volume n'y change
+rien.
+
+- Le menu met l'enregistrement en pause avec le jeu.
+- L'avance rapide et le rembobinage sont filmés tels quels, le second sans son.
+- Quitter gbe ou changer de jeu termine la vidéo.
+- Après un plantage, le fichier reste lisible : seules les deux dernières secondes manquent.
+
+Le fichier s'appelle `<titre>-AAAAMMJJ-HHMMSS.mp4`. L'onglet **Captures** de la page
+« Dossiers... » du menu choisit où vont les captures d'écran et les vidéos, séparément.
 
 ## Affichage (grands écrans)
 
@@ -718,6 +741,12 @@ go test ./internal/gb -run '^$' -bench Frame -benchtime 3s -cpuprofile cmd/gbe/d
   Media Foundation par ses interfaces COM sous Windows. `GBE_WEBCAM=1 go test
   ./internal/webcam` essaie la vraie caméra. En CI, une caméra virtuelle (`v4l2loopback`)
   vérifie la lecture sous Linux, et un runner Windows les appels qui listent les caméras.
+- `internal/video` : l'enregistrement des vidéos, en Go pur, dans une goroutine à part. Son
+  encodeur H.264 (`h264.go`) ne sait coder que l'écran de la console agrandi 8 fois : chaque
+  macrobloc y contient 2×2 pixels du jeu, toujours unis, ce qui le rend assez léger pour
+  tourner pendant le jeu, sans carte graphique ni bibliothèque du système. Les tests relisent
+  ses images avec un décodeur indépendant. Le fichier (`mp4.go`) est fragmenté pendant
+  l'enregistrement, puis devient un MP4 ordinaire.
 - `internal/link` : le câble link en TCP (`-link-host`, `-link-connect`, page « Câble
   link » du menu) : connexion, vérification de la version du protocole, nom de chaque
   machine, reconnexion, et découverte des hôtes sur le réseau local (`discovery.go`).
@@ -733,7 +762,7 @@ reprend de SameBoy (licence Expat/MIT) : les palettes de sa boot ROM Game Boy Co
 le modèle du capteur de la Game Boy Camera.
 
 Les binaires contiennent aussi le code de Go et des modules dont gbe dépend (Ebitengine, purego,
-Oto, zenity, golang.org/x…), tous sous licences permissives (Apache 2.0, MIT, BSD, Unlicense).
+Oto, zenity, aac-go, golang.org/x…), tous sous licences permissives (Apache 2.0, MIT, BSD, Unlicense).
 Leurs licences accompagnent chaque release, dans `THIRD_PARTY_LICENSES.txt`, écrit par
 [`tools/third-party-licenses.sh`](tools/third-party-licenses.sh). La CI vérifie que chaque
 module a sa licence.

@@ -3,9 +3,11 @@ module github.com/ldechoux/gbe
 go 1.27.5
 
 require (
+	github.com/arabian9ts/aac-go v0.1.0
 	github.com/ebitengine/purego v0.11.3
 	github.com/hajimehoshi/ebiten/v2 v2.10.7
 	github.com/ncruces/zenity v0.10.15
+	github.com/oops1/go.264 v1.14.0
 	golang.org/x/image v0.49.0
 	golang.org/x/perf v0.0.0-20260929162123-406019bb8b68
 	golang.org/x/sys v0.51.0

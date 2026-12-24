@@ -49,10 +49,15 @@ func (g *Game) drop(fsys fs.FS) {
 		// way to choose it without a folder dialog.
 		if g.menu.open && g.menu.page == pageFolders && filepath.IsAbs(path) {
 			g.menuSound(menusound.Change)
-			if g.menu.tab == tabGamesDir {
+			switch {
+			case g.menu.tab == tabGamesDir:
 				g.setGamesDir(path)
-			} else {
+			case g.menu.tab == tabBootROM:
 				g.setBootROMDir(path)
+			case g.menu.cursor == captureVideos:
+				g.setVideoDir(path)
+			default:
+				g.setScreenshotDir(path)
 			}
 			return
 		}
@@ -152,6 +157,7 @@ func (g *Game) closeGame() {
 // startGame runs next, from scratch: nothing of the previous game is kept.
 // When next has a save state, the player is asked whether to resume it.
 func (g *Game) startGame(next *rom.Game) {
+	g.stopRecording()
 	if g.gb != nil {
 		g.gb.SetLink(nil)
 	}

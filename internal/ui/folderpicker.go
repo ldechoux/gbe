@@ -80,6 +80,36 @@ func (g *Game) chooseGamesDir() {
 	g.chooseFolder(g.cfg.GamesDir, g.tr().T("games_dir.dialog_title"), g.setGamesDir)
 }
 
+// chooseScreenshotDir and chooseVideoDir do the same for the captures, from
+// the folder in use, if it was already made.
+func (g *Game) chooseScreenshotDir() {
+	g.chooseFolder(existingDir(g.screenshotFolder()), g.tr().T("captures.screenshots_title"), g.setScreenshotDir)
+}
+
+func (g *Game) chooseVideoDir() {
+	g.chooseFolder(existingDir(g.videoFolder()), g.tr().T("captures.videos_title"), g.setVideoDir)
+}
+
+// existingDir is dir, or "" when there is no such folder.
+func existingDir(dir string) string {
+	if fi, err := os.Stat(dir); err != nil || !fi.IsDir() {
+		return ""
+	}
+	return dir
+}
+
+// setScreenshotDir and setVideoDir choose where the captures go ("" for the
+// default folder), instead of the folder given at launch too.
+func (g *Game) setScreenshotDir(dir string) {
+	g.shotDir, g.cfg.ScreenshotDir = "", dir
+	g.saveConfig()
+}
+
+func (g *Game) setVideoDir(dir string) {
+	g.videoDir, g.cfg.VideoDir = "", dir
+	g.saveConfig()
+}
+
 // chooseFolder opens the folder dialog from start, or the home folder; set
 // gets the folder chosen.
 func (g *Game) chooseFolder(start, title string, set func(string)) {

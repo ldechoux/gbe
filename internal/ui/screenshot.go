@@ -43,8 +43,25 @@ func scaleImage(pix []byte, scale int) *image.RGBA {
 	return img
 }
 
-// screenshotName builds "<title>-YYYYMMDD-HHMMSS.png" from the game title.
-func screenshotName(title string, t time.Time) string {
+// screenshotFolder is where the screenshots go: the folder given at launch,
+// or chosen in the menu, or the default one.
+func (g *Game) screenshotFolder() string {
+	return firstDir(g.shotDir, g.cfg.ScreenshotDir, DefaultScreenshotDir)
+}
+
+// firstDir is the folder given, else the one chosen, else the default one.
+func firstDir(given, chosen string, def func() string) string {
+	switch {
+	case given != "":
+		return given
+	case chosen != "":
+		return chosen
+	}
+	return def()
+}
+
+// captureName builds "<title>-YYYYMMDD-HHMMSS" from the game title.
+func captureName(title string, t time.Time) string {
 	slug := strings.Map(func(r rune) rune {
 		switch {
 		case r >= 'a' && r <= 'z', r >= '0' && r <= '9':
@@ -58,33 +75,41 @@ func screenshotName(title string, t time.Time) string {
 	if slug == "" {
 		slug = "gbe"
 	}
-	return fmt.Sprintf("%s-%s.png", slug, t.Format("20060102-150405"))
+	return fmt.Sprintf("%s-%s", slug, t.Format("20060102-150405"))
+}
+
+// newCapture creates a file named after the game in dir, with create, which
+// must fail when the file exists: another name is then tried. It returns the
+// path used.
+func newCapture(dir, title, ext string, now time.Time, create func(path string) error) (string, error) {
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		return "", err
+	}
+	base := captureName(title, now)
+	for i := 1; ; i++ {
+		name := base + ext
+		if i > 1 {
+			name = fmt.Sprintf("%s-%d%s", base, i, ext)
+		}
+		path := filepath.Join(dir, name)
+		if err := create(path); !os.IsExist(err) {
+			return path, err
+		}
+	}
 }
 
 // saveScreenshot writes img into dir without overwriting an existing file
 // and returns the path used.
 func saveScreenshot(dir, title string, img image.Image, now time.Time) (string, error) {
-	if err := os.MkdirAll(dir, 0o755); err != nil {
-		return "", err
-	}
-	base := strings.TrimSuffix(screenshotName(title, now), ".png")
-	for i := 1; ; i++ {
-		name := base + ".png"
-		if i > 1 {
-			name = fmt.Sprintf("%s-%d.png", base, i)
-		}
-		path := filepath.Join(dir, name)
+	return newCapture(dir, title, ".png", now, func(path string) error {
 		f, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o644)
-		if os.IsExist(err) {
-			continue
-		}
 		if err != nil {
-			return "", err
+			return err
 		}
 		if err := png.Encode(f, img); err != nil {
 			f.Close()
-			return "", err
+			return err
 		}
-		return path, f.Close()
-	}
+		return f.Close()
+	})
 }
